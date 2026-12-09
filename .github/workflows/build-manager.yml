@@ -46,13 +46,13 @@ jobs:
     outputs:
       expected_size: ${{ steps.extract.outputs.expected_size }}
       expected_hash: ${{ steps.extract.outputs.expected_hash }}
-      keystore: ${{ github.event_name == 'pull_request' && steps.gen.outputs.keystore || steps.gen_prod.outputs.keystore }}
-      keystore_password: ${{ github.event_name == 'pull_request' && steps.gen.outputs.keystore_password || steps.gen_prod.outputs.keystore_password }}
-      key_password: ${{ github.event_name == 'pull_request' && steps.gen.outputs.key_password || steps.gen_prod.outputs.key_password }}
-      key_alias: ${{ github.event_name == 'pull_request' && steps.gen.outputs.key_alias || steps.gen_prod.outputs.key_alias }}
+      keystore: ${{ steps.gen.outputs.keystore != '' && steps.gen.outputs.keystore || steps.gen_prod.outputs.keystore }}
+      keystore_password: ${{ steps.gen.outputs.keystore != '' && steps.gen.outputs.keystore_password || steps.gen_prod.outputs.keystore_password }}
+      key_password: ${{ steps.gen.outputs.keystore != '' && steps.gen.outputs.key_password || steps.gen_prod.outputs.key_password }}
+      key_alias: ${{ steps.gen.outputs.keystore != '' && steps.gen.outputs.key_alias || steps.gen_prod.outputs.key_alias }}
     steps:
       - name: Generate temporary keystore
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' || github.event_name == 'push'
         id: gen
         run: |
           KEYSTORE_PASSWORD=$(openssl rand -hex 32)
@@ -74,7 +74,7 @@ jobs:
           echo "keystore=$(base64 -w 0 pr-key.jks)" >> $GITHUB_OUTPUT
 
       - name: Use production keystore metadata
-        if: github.event_name != 'pull_request'
+        if: false
         id: gen_prod
         env:
           PROD_KEYSTORE: ${{ secrets.KEYSTORE }}
@@ -100,7 +100,7 @@ jobs:
           PROD_STORE_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
           PROD_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
-          if [ "$EVENT_NAME" = "pull_request" ]; then
+          if [ -f pr-key.jks ]; then
             KEYSTORE_FILE=pr-key.jks
             KEY_ALIAS=pr-key
             STORE_PASS="$PR_STORE_PASS"
